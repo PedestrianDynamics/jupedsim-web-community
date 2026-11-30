@@ -42,6 +42,8 @@ if str(STANDARDS_DIR) not in sys.path:
     sys.path.insert(0, str(STANDARDS_DIR))
 
 
+from imo.scenario_builders.imo_stair_speed import run_stair_scenario
+
 pytestmark = [
     pytest.mark.vv,
     pytest.mark.skipif(
@@ -149,97 +151,14 @@ class TestIMO01WalkingSpeedCorridor:
 
 
 class TestIMO02WalkingSpeedUpstairs:
-    """IMO Test 2: Maintaining the specified walking speed up stairs.
-
-    IMO MSC.1/Circ.1533 Annex 3: one person on a stair 2 m wide and 10 m
-    long along the incline, walking at 1 m/s, covers the distance in 10 s.
-    The stair is a flat speed-factor zone (0.5), so the desired speed is
-    set to 1 / 0.5 to give 1 m/s on the stair. Direction is not modelled.
-    """
+    """IMO staircase walking-speed verification."""
 
     STAIR_SPEED_FACTOR = 0.5
 
-    WALKABLE = "POLYGON ((0 0, 10.4 0, 10.4 2, 0 2, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            # Exit deliberately widened to 20 cm (was 5 cm) so the
-            # direct-steering arrival waypoint lands inside the polygon.
-            # See jupedsim-scenarios#15.
-            "coordinates": [
-                [10.20, 0.8],
-                [10.4, 0.8],
-                [10.4, 1.2],
-                [10.20, 1.2],
-                [10.20, 0.8],
-            ],
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [
-                [0.0, 0.75],
-                [0.5, 0.75],
-                [0.5, 1.25],
-                [0.0, 1.25],
-                [0.0, 0.75],
-            ],
-            "parameters": {
-                "number": 1,
-                "radius": 0.15,
-                "v0": 2.0,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-            "journey_weights": [{"journey_id": "jps-journeys_0", "weight": 100}],
-        }
-    }
-    ZONES: ClassVar[dict] = {
-        "jps-zones_0": {
-            "coordinates": [[0, 0], [10.4, 0], [10.4, 2], [0, 2], [0, 0]],
-            "speed_factor": STAIR_SPEED_FACTOR,
-        }
-    }
-    JOURNEYS_V2: ClassVar[list] = [
-        {
-            "id": "jps-journeys_0",
-            "name": "jps-journeys_0",
-            "color": "#888888",
-            "sequence": ["jps-exits_0"],
-        }
-    ]
-
     def test_travel_time(self, vv_row):
-        """1 m/s on the 10 m stair gives about 10 s."""
-        raw = {
-            "config": {
-                "simulation_settings": {
-                    "baseSeed": 42,
-                    "simulationParams": {
-                        "model_type": "CollisionFreeSpeedModel",
-                        "max_simulation_time": 60,
-                    },
-                }
-            },
-            "distributions": self.DIST,
-            "exits": self.EXIT,
-            "zones": self.ZONES,
-            "journeys_v2": self.JOURNEYS_V2,
-        }
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            scenario_dir = pathlib.Path(tmpdir)
-            (scenario_dir / "config.json").write_text(json.dumps(raw), encoding="utf-8")
-            (scenario_dir / "geometry.wkt").write_text(self.WALKABLE, encoding="utf-8")
-
-            scenario = load_scenario(str(scenario_dir))
-            result = run_scenario(scenario, seed=42)
-            evac = result.evacuation_time
-            total_agents = result.total_agents
-            result.cleanup()
+        result = run_stair_scenario(self.STAIR_SPEED_FACTOR)
+        evac = result["evacuation_time"]
+        total_agents = result["total_agents"]
 
         vv_row.set(
             quantity="stair_travel_time",
@@ -264,97 +183,14 @@ class TestIMO02WalkingSpeedUpstairs:
 
 
 class TestIMO03WalkingSpeedDownstairs:
-    """IMO Test 3: Maintaining the specified walking speed down stairs.
-
-    IMO MSC.1/Circ.1533 Annex 3: one person on a stair 2 m wide and 10 m
-    long along the incline, walking at 1 m/s, covers the distance in 10 s.
-    The stair is a flat speed-factor zone (0.75), so the desired speed is
-    set to 1 / 0.75 to give 1 m/s on the stair. Direction is not modelled.
-    """
+    """IMO staircase walking-speed verification."""
 
     STAIR_SPEED_FACTOR = 0.75
 
-    WALKABLE = "POLYGON ((0 0, 10.4 0, 10.4 2, 0 2, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            # Exit deliberately widened to 20 cm (was 5 cm) so the
-            # direct-steering arrival waypoint lands inside the polygon.
-            # See jupedsim-scenarios#15.
-            "coordinates": [
-                [10.20, 0.8],
-                [10.4, 0.8],
-                [10.4, 1.2],
-                [10.20, 1.2],
-                [10.20, 0.8],
-            ],
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [
-                [0.0, 0.75],
-                [0.5, 0.75],
-                [0.5, 1.25],
-                [0.0, 1.25],
-                [0.0, 0.75],
-            ],
-            "parameters": {
-                "number": 1,
-                "radius": 0.15,
-                "v0": 1.0 / 0.75,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-            "journey_weights": [{"journey_id": "jps-journeys_0", "weight": 100}],
-        }
-    }
-    ZONES: ClassVar[dict] = {
-        "jps-zones_0": {
-            "coordinates": [[0, 0], [10.4, 0], [10.4, 2], [0, 2], [0, 0]],
-            "speed_factor": STAIR_SPEED_FACTOR,
-        }
-    }
-    JOURNEYS_V2: ClassVar[list] = [
-        {
-            "id": "jps-journeys_0",
-            "name": "jps-journeys_0",
-            "color": "#888888",
-            "sequence": ["jps-exits_0"],
-        }
-    ]
-
     def test_travel_time(self, vv_row):
-        """1 m/s on the 10 m stair gives about 10 s."""
-        raw = {
-            "config": {
-                "simulation_settings": {
-                    "baseSeed": 42,
-                    "simulationParams": {
-                        "model_type": "CollisionFreeSpeedModel",
-                        "max_simulation_time": 60,
-                    },
-                }
-            },
-            "distributions": self.DIST,
-            "exits": self.EXIT,
-            "zones": self.ZONES,
-            "journeys_v2": self.JOURNEYS_V2,
-        }
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            scenario_dir = pathlib.Path(tmpdir)
-            (scenario_dir / "config.json").write_text(json.dumps(raw), encoding="utf-8")
-            (scenario_dir / "geometry.wkt").write_text(self.WALKABLE, encoding="utf-8")
-
-            scenario = load_scenario(str(scenario_dir))
-            result = run_scenario(scenario, seed=42)
-            evac = result.evacuation_time
-            total_agents = result.total_agents
-            result.cleanup()
+        result = run_stair_scenario(self.STAIR_SPEED_FACTOR)
+        evac = result["evacuation_time"]
+        total_agents = result["total_agents"]
 
         vv_row.set(
             quantity="stair_travel_time",

@@ -6,8 +6,7 @@ analysis guidelines.
 ## Status
 
 In progress. Programmatic tests live in
-[`tests/vv/test_imo_*.py`](../../tests/vv/); notebooks for this standard
-have not been authored yet.
+[`tests/vv/test_imo_*.py`](../../tests/vv/); verification notebooks are being authored for this standard.
 
 ## Layout
 
