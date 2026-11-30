@@ -6,13 +6,16 @@ analysis guidelines.
 ## Status
 
 In progress. Programmatic tests live in
-[`tests/vv/test_imo_*.py`](../../tests/vv/); notebooks for this standard
-have not been authored yet.
+[`tests/vv/test_imo.py`](../../tests/vv/test_imo.py).
+Verification notebooks are being authored for the existing tests.
+
+## Notebooks
+
+- [IMO 11 — Congestion and flow on stairs](imo11_staircase.ipynb)
+- [IMO 12 — Flow-density relation](imo12_flow_density.ipynb)
 
 ## Layout
 
-- `scenario_files/` — exported scenario ZIPs (see the directory's own
-  `README.md` for naming conventions).
-
-When notebooks are added they live at this level next to
-`scenario_files/`, following the layout of `standards/rimea/`.
+- `scenario_files/` — exported scenario ZIPs.
+- `scenario_builders/` — shared scenario and simulation functions.
+- `imoNN_<topic>.ipynb` — executable verification notebooks.

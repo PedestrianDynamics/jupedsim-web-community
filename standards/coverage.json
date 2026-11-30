@@ -17,8 +17,8 @@
         {"id": "IMO 8", "name": "Counterflow", "criterion": "Counterflow increases evacuation time", "status": "covered", "test": "TestIMO08Counterflow"},
         {"id": "IMO 9", "name": "Exit-count sensitivity", "criterion": "Halving the exits increases evacuation time", "status": "covered", "test": "TestIMO09ExitCountSensitivity"},
         {"id": "IMO 10", "name": "Exit route allocation", "criterion": "Agents use assigned escape routes", "status": "covered", "test": "TestIMO10ExitRouteAllocation"},
-        {"id": "IMO 11", "name": "Congestion / flow on stairs", "criterion": "Congestion develops at the room exit and staircase base, with approximately steady flow through the corridor", "status": "covered", "test": "TestIMO11Staircase", "note": "Staircase behavior is approximated by reducing agents' desired speeds by 50% within the staircase region (y = 18–22 m). This is a project-defined adjustment rather than a built-in staircase model."},
-        {"id": "IMO 12", "name": "Flow-density relation", "criterion": "Pedestrian flow at very high density is lower than at moderate density in an unobstructed corridor", "status": "covered", "test": "TestIMO12FlowDensityRelation"}
+        {"id": "IMO 11", "name": "Congestion / flow on stairs", "criterion": "Congestion develops at the room exit and staircase base, with approximately steady flow through the corridor", "status": "covered", "test": "TestIMO11Staircase", "note": "Staircase behavior is approximated by reducing agents' desired speeds by 50% within the staircase region (y = 18–22 m). This is a project-defined adjustment rather than a built-in staircase model.", "notebook": "standards/imo/imo11_staircase.ipynb"},
+        {"id": "IMO 12", "name": "Flow-density relation", "criterion": "Pedestrian flow at very high density is lower than at moderate density in an unobstructed corridor", "status": "covered", "test": "TestIMO12FlowDensityRelation", "notebook": "standards/imo/imo12_flow_density.ipynb"}
       ]
     },
     {
