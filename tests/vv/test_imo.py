@@ -42,6 +42,12 @@ if str(STANDARDS_DIR) not in sys.path:
     sys.path.insert(0, str(STANDARDS_DIR))
 
 
+from imo.scenario_builders import imo01_corridor_speed
+
+from imo.scenario_builders import imo04_exit_flow
+
+from imo.scenario_builders import imo06_rounding_corners
+
 pytestmark = [
     pytest.mark.vv,
     pytest.mark.skipif(
@@ -58,30 +64,9 @@ pytestmark = [
 class TestIMO01WalkingSpeedCorridor:
     """Single agent traverses a straight corridor at its assigned speed."""
 
-    WALKABLE = "POLYGON ((0 0, 40 0, 40 2, 0 2, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[38, 0], [40, 0], [40, 2], [38, 2], [38, 0]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]],
-            "parameters": {
-                "number": 1,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-        }
-    }
+    WALKABLE = imo01_corridor_speed.WALKABLE
+    EXIT: ClassVar[dict] = imo01_corridor_speed.EXIT
+    DIST: ClassVar[dict] = imo01_corridor_speed.DIST
 
     def test_evacuation_time(self, vv_row):
         metrics, _ = run_vv_scenario(
@@ -386,30 +371,9 @@ class TestIMO04ExitFlowRate:
     The exit is a 1 x 1 m absorbing square inside the room, not a wall opening.
     """
 
-    WALKABLE = "POLYGON ((0 0, 8 0, 8 5, 0 5, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[7, 2], [8, 2], [8, 3], [7, 3], [7, 2]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [6, 0], [6, 5], [0, 5], [0, 0]],
-            "parameters": {
-                "number": 100,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-        }
-    }
+    WALKABLE = imo04_exit_flow.WALKABLE
+    EXIT: ClassVar[dict] = imo04_exit_flow.EXIT
+    DIST: ClassVar[dict] = imo04_exit_flow.DIST
 
     def test_all_evacuate(self, vv_row):
         metrics, _ = run_vv_scenario(
@@ -611,30 +575,9 @@ class TestIMO05ResponseTime:
 class TestIMO06RoundingCorners:
     """Twenty agents navigate a 90-degree corner."""
 
-    WALKABLE = "POLYGON ((0 0, 10 0, 10 -2, 12 -2, 12 10, 10 10, 10 2, 0 2, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[10, 8], [12, 8], [12, 10], [10, 10], [10, 8]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [4, 0], [4, 2], [0, 2], [0, 0]],
-            "parameters": {
-                "number": 20,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-        }
-    }
+    WALKABLE = imo06_rounding_corners.WALKABLE
+    EXIT: ClassVar[dict] = imo06_rounding_corners.EXIT
+    DIST: ClassVar[dict] = imo06_rounding_corners.DIST
 
     def test_all_evacuate(self, vv_row):
         metrics, _ = run_vv_scenario(
