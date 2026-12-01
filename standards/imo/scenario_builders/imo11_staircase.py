@@ -4,6 +4,7 @@ import jupedsim as jps
 import numpy as np
 from shapely.geometry import box
 
+
 def build_imo11_staircase(seed=42):
     """Build IMO Test 11: room, corridor, and upward staircase.
 
@@ -114,7 +115,6 @@ def run_imo11_staircase(simulation, dt=0.05, max_time=300.0):
     return pd.DataFrame(records), simulation.elapsed_time()
 
 
-
 def check_imo11_congestion_and_flow(trajectories, vv_row=None):
 
     # Measurement regions (all 2 m wide).
@@ -177,14 +177,11 @@ def check_imo11_congestion_and_flow(trajectories, vv_row=None):
     trajectories["dt"] = trajectories.groupby("id")["time"].diff()
 
     trajectories["speed"] = (
-        np.sqrt(trajectories["dx"] ** 2 + trajectories["dy"] ** 2)
-        / trajectories["dt"]
+        np.sqrt(trajectories["dx"] ** 2 + trajectories["dy"] ** 2) / trajectories["dt"]
     )
 
     # Compare speeds during the main evacuation period.
-    active = trajectories[
-        (trajectories["time"] >= 20) & (trajectories["time"] < 50)
-    ]
+    active = trajectories[(trajectories["time"] >= 20) & (trajectories["time"] < 50)]
 
     print("\nMean walking speeds (20–50 s):")
 
@@ -300,28 +297,27 @@ def check_imo11_congestion_and_flow(trajectories, vv_row=None):
 
     if vv_row is not None:
         vv_row.set(
-        quantity="mean_density_room_exit_corridor_stair_base",
-        unit="persons/m²",
-        measured=[
-            mean_densities["room_exit"],
-            mean_densities["corridor"],
-            mean_densities["stair_base"],
-        ],
-        n=150,
-        seed=42,
-        model="CollisionFreeSpeedModel",
-        rule=(
-            "comparison: room-exit and stair-base mean density (10-50 s) > "
-            "corridor mean density; speed at room exit and before the "
-            "stair < 0.85 x corridor speed; bound: corridor flow CV "
-            "(10-60 s) < 0.15"
-        ),
-    )
+            quantity="mean_density_room_exit_corridor_stair_base",
+            unit="persons/m²",
+            measured=[
+                mean_densities["room_exit"],
+                mean_densities["corridor"],
+                mean_densities["stair_base"],
+            ],
+            n=150,
+            seed=42,
+            model="CollisionFreeSpeedModel",
+            rule=(
+                "comparison: room-exit and stair-base mean density (10-50 s) > "
+                "corridor mean density; speed at room exit and before the "
+                "stair < 0.85 x corridor speed; bound: corridor flow CV "
+                "(10-60 s) < 0.15"
+            ),
+        )
 
     assert mean_flow > 0
     assert coefficient_of_variation < 0.15, (
-        "Corridor flow is not sufficiently steady: "
-        f"CV = {coefficient_of_variation:.3f}"
+        f"Corridor flow is not sufficiently steady: CV = {coefficient_of_variation:.3f}"
     )
     return {
         "mean_densities": mean_densities,

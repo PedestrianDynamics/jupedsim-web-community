@@ -10,7 +10,6 @@ module because they are useful across all IMO-inspired scenarios but do not
 correspond to an individual IMO test number.
 """
 
-import itertools
 import json
 import pathlib
 import sys
@@ -40,7 +39,6 @@ if str(STANDARDS_DIR / "rimea") not in sys.path:
     sys.path.insert(0, str(STANDARDS_DIR / "rimea"))
 if str(STANDARDS_DIR) not in sys.path:
     sys.path.insert(0, str(STANDARDS_DIR))
-
 
 
 from imo.scenario_builders.imo11_staircase import (
@@ -1175,8 +1173,6 @@ class TestIMO10ExitRouteAllocation:
 # ---------------------------------------------------------------------------
 
 
-
-
 class TestIMO11Staircase:
     """IMO Test 11 — Escape route via stairs.
 
@@ -1235,12 +1231,6 @@ class TestIMO11Staircase:
 # ---------------------------------------------------------------------------
 # IMO 12 - Flow-Density Relation
 # ---------------------------------------------------------------------------
-
-
-
-
-
-
 
 
 class TestIMO12FlowDensityRelation:

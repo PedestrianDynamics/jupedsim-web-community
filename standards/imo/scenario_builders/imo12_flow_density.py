@@ -6,6 +6,7 @@ import jupedsim as jps
 import numpy as np
 from shapely.geometry import box
 
+
 def build_imo12_corridor(density, seed=42):
     """Build an unobstructed corridor for IMO Test 12."""
 
@@ -142,4 +143,3 @@ def measure_imo12_flow_density(trajectories, interval=5.0):
         )
 
     return results
-
