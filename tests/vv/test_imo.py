@@ -44,7 +44,9 @@ if str(STANDARDS_DIR) not in sys.path:
 from imo.scenario_builders import (
     imo01_corridor_speed,
     imo04_exit_flow,
+    imo05_response_time,
     imo06_rounding_corners,
+    imo08_counterflow,
 )
 from imo.scenario_builders.imo07_demographics import build_scenario
 from imo.scenario_builders.imo_stair_speed import run_stair_scenario
@@ -304,58 +306,13 @@ class TestIMO05ResponseTime:
     Agents: 10 persons, pre-movement U[10, 100] seconds.
     """
 
-    WALKABLE = "POLYGON ((0 0, 8 0, 8 5, 0 5, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[0, 2], [1, 2], [1, 3], [0, 3], [0, 2]],
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[5.5, 1.0], [7.5, 1.0], [7.5, 4.0], [5.5, 4.0], [5.5, 1.0]],
-            "parameters": {
-                "number": 10,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-                "use_premovement": True,
-                "premovement_distribution": "uniform",
-                "premovement_param_a": 10.0,
-                "premovement_param_b": 100.0,
-                "premovement_seed": 12345,
-            },
-            "journey_weights": [{"journey_id": "jps-journeys_0", "weight": 100}],
-        }
-    }
-    JOURNEYS_V2: ClassVar[list] = [
-        {
-            "id": "jps-journeys_0",
-            "name": "jps-journeys_0",
-            "color": "#888888",
-            "sequence": ["jps-exits_0"],
-        }
-    ]
+    WALKABLE = imo05_response_time.WALKABLE
+    EXIT = imo05_response_time.EXIT
+    DIST = imo05_response_time.DIST
+    JOURNEYS_V2 = imo05_response_time.JOURNEYS_V2
 
     def test_premovement_respected(self, vv_row):
-        raw = {
-            "config": {
-                "simulation_settings": {
-                    "baseSeed": 42,
-                    "simulationParams": {
-                        "model_type": "CollisionFreeSpeedModel",
-                        "max_simulation_time": 180,
-                    },
-                }
-            },
-            "distributions": self.DIST,
-            "exits": self.EXIT,
-            "journeys_v2": self.JOURNEYS_V2,
-        }
+        _, raw = imo05_response_time.build_scenario()
 
         with tempfile.TemporaryDirectory() as tmpdir:
             scenario_dir = pathlib.Path(tmpdir)
@@ -554,100 +511,16 @@ class TestIMO07PopulationDemographics:
 class TestIMO08Counterflow:
     """Counterflow increases evacuation time relative to one-way movement."""
 
-    WALKABLE = (
-        "POLYGON ((0 0, 10 0, 10 4, 20 4, 20 0, 30 0, 30 10, "
-        "20 10, 20 6, 10 6, 10 10, 0 10, 0 0))"
-    )
-    EXIT_RIGHT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[28, 0], [30, 0], [30, 10], [28, 10], [28, 0]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        }
-    }
-    EXIT_BOTH: ClassVar[dict] = {
-        **EXIT_RIGHT,
-        "jps-exits_1": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [2, 0], [2, 10], [0, 10], [0, 0]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        },
-    }
-    DIST_LEFT_ONLY: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [8, 0], [8, 10], [0, 10], [0, 0]],
-            "parameters": {
-                "number": 20,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-        }
-    }
-    DIST_COUNTERFLOW: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [8, 0], [8, 10], [0, 10], [0, 0]],
-            "parameters": {
-                "number": 20,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-            "journey_weights": [{"journey_id": "journey_0", "weight": 100}],
-        },
-        "jps-distributions_1": {
-            "type": "polygon",
-            "coordinates": [[22, 0], [30, 0], [30, 10], [22, 10], [22, 0]],
-            "parameters": {
-                "number": 20,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-            "journey_weights": [{"journey_id": "journey_1", "weight": 100}],
-        },
-    }
+    WALKABLE = imo08_counterflow.WALKABLE
+    EXIT_RIGHT = imo08_counterflow.EXIT_RIGHT
+    EXIT_BOTH = imo08_counterflow.EXIT_BOTH
+    DIST_LEFT_ONLY = imo08_counterflow.DIST_LEFT_ONLY
+    DIST_COUNTERFLOW = imo08_counterflow.DIST_COUNTERFLOW
 
     def test_counterflow_increases_time(self, vv_row):
-        metrics_without, _ = run_vv_scenario(
-            walkable_area_wkt=self.WALKABLE,
-            exits=self.EXIT_RIGHT,
-            distributions=self.DIST_LEFT_ONLY,
-            max_simulation_time=300.0,
-        )
-        journeys = [
-            {
-                "id": "journey_0",
-                "name": "journey_0",
-                "color": "#888888",
-                "sequence": ["jps-exits_0"],
-            },
-            {
-                "id": "journey_1",
-                "name": "journey_1",
-                "color": "#888888",
-                "sequence": ["jps-exits_1"],
-            },
-        ]
+        metrics_without, _ = run_vv_scenario(**imo08_counterflow.build_scenario(False))
         metrics_counterflow, _ = run_vv_scenario(
-            walkable_area_wkt=self.WALKABLE,
-            exits=self.EXIT_BOTH,
-            distributions=self.DIST_COUNTERFLOW,
-            journeys_v2=journeys,
-            max_simulation_time=300.0,
+            **imo08_counterflow.build_scenario(True)
         )
         vv_row.set(
             quantity="evacuation_time_counterflow_vs_one_way",

@@ -15,8 +15,10 @@ Notebooks are being authored for the existing verification tests.
 - [IMO 2 — Walking speed up stairs](imo02_upstairs.ipynb)
 - [IMO 3 — Walking speed down stairs](imo03_downstairs.ipynb)
 - [IMO 4 — Exit flow rate](imo04_exit_flow.ipynb)
+- [IMO 5 — Response time](imo05_response_time.ipynb)
 - [IMO 6 — Rounding corners](imo06_rounding_corners.ipynb)
 - [IMO 7 — Assignment of population demographics](imo07_population_demographics.ipynb)
+- [IMO 8 — Counterflow](imo08_counterflow.ipynb)
 
 ## Layout
 
