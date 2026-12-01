@@ -21,6 +21,8 @@ Notebooks are being authored for the existing verification tests.
 - [IMO 8 — Counterflow](imo08_counterflow.ipynb)
 - [IMO 9 — Exit-count sensitivity](imo09_exit_count.ipynb)
 - [IMO 10 — Exit route allocation](imo10_route_allocation.ipynb)
+- [IMO 11 — Congestion / flow on stairs](imo11_staircase.ipynb)
+- [IMO 12 — Flow-density relation](imo12_flow_density.ipynb)
 
 ## Layout
 
