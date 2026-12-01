@@ -14,14 +14,11 @@ import json
 import pathlib
 import sys
 import tempfile
-import zipfile
 from typing import ClassVar
 
-import jupedsim as jps
 import numpy as np
 import pytest
 from jupedsim_scenarios import load_scenario, run_scenario
-from shapely.geometry import Point, Polygon, box
 from vv_helpers import (
     DEFAULT_SEED,
     FLOW_CAP_TOLERANCE,
@@ -40,7 +37,16 @@ if str(STANDARDS_DIR / "rimea") not in sys.path:
 if str(STANDARDS_DIR) not in sys.path:
     sys.path.insert(0, str(STANDARDS_DIR))
 
-
+from imo.scenario_builders import (
+    imo01_corridor_speed,
+    imo04_exit_flow,
+    imo05_response_time,
+    imo06_rounding_corners,
+    imo08_counterflow,
+    imo09_exit_count,
+    imo10_route_allocation,
+)
+from imo.scenario_builders.imo07_demographics import build_scenario
 from imo.scenario_builders.imo11_staircase import (
     build_imo11_staircase,
     check_imo11_congestion_and_flow,
@@ -51,6 +57,7 @@ from imo.scenario_builders.imo12_flow_density import (
     measure_imo12_flow_density,
     run_imo12_corridor,
 )
+from imo.scenario_builders.imo_stair_speed import run_stair_scenario
 
 pytestmark = [
     pytest.mark.vv,
@@ -68,30 +75,9 @@ pytestmark = [
 class TestIMO01WalkingSpeedCorridor:
     """Single agent traverses a straight corridor at its assigned speed."""
 
-    WALKABLE = "POLYGON ((0 0, 40 0, 40 2, 0 2, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[38, 0], [40, 0], [40, 2], [38, 2], [38, 0]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]],
-            "parameters": {
-                "number": 1,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-        }
-    }
+    WALKABLE = imo01_corridor_speed.WALKABLE
+    EXIT: ClassVar[dict] = imo01_corridor_speed.EXIT
+    DIST: ClassVar[dict] = imo01_corridor_speed.DIST
 
     def test_evacuation_time(self, vv_row):
         metrics, _ = run_vv_scenario(
@@ -169,87 +155,11 @@ class TestIMO02WalkingSpeedUpstairs:
 
     STAIR_SPEED_FACTOR = 0.5
 
-    WALKABLE = "POLYGON ((0 0, 10.4 0, 10.4 2, 0 2, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            # Exit deliberately widened to 20 cm (was 5 cm) so the
-            # direct-steering arrival waypoint lands inside the polygon.
-            # See jupedsim-scenarios#15.
-            "coordinates": [
-                [10.20, 0.8],
-                [10.4, 0.8],
-                [10.4, 1.2],
-                [10.20, 1.2],
-                [10.20, 0.8],
-            ],
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [
-                [0.0, 0.75],
-                [0.5, 0.75],
-                [0.5, 1.25],
-                [0.0, 1.25],
-                [0.0, 0.75],
-            ],
-            "parameters": {
-                "number": 1,
-                "radius": 0.15,
-                "v0": 2.0,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-            "journey_weights": [{"journey_id": "jps-journeys_0", "weight": 100}],
-        }
-    }
-    ZONES: ClassVar[dict] = {
-        "jps-zones_0": {
-            "coordinates": [[0, 0], [10.4, 0], [10.4, 2], [0, 2], [0, 0]],
-            "speed_factor": STAIR_SPEED_FACTOR,
-        }
-    }
-    JOURNEYS_V2: ClassVar[list] = [
-        {
-            "id": "jps-journeys_0",
-            "name": "jps-journeys_0",
-            "color": "#888888",
-            "sequence": ["jps-exits_0"],
-        }
-    ]
-
     def test_travel_time(self, vv_row):
         """1 m/s on the 10 m stair gives about 10 s."""
-        raw = {
-            "config": {
-                "simulation_settings": {
-                    "baseSeed": 42,
-                    "simulationParams": {
-                        "model_type": "CollisionFreeSpeedModel",
-                        "max_simulation_time": 60,
-                    },
-                }
-            },
-            "distributions": self.DIST,
-            "exits": self.EXIT,
-            "zones": self.ZONES,
-            "journeys_v2": self.JOURNEYS_V2,
-        }
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            scenario_dir = pathlib.Path(tmpdir)
-            (scenario_dir / "config.json").write_text(json.dumps(raw), encoding="utf-8")
-            (scenario_dir / "geometry.wkt").write_text(self.WALKABLE, encoding="utf-8")
-
-            scenario = load_scenario(str(scenario_dir))
-            result = run_scenario(scenario, seed=42)
-            evac = result.evacuation_time
-            total_agents = result.total_agents
-            result.cleanup()
+        result = run_stair_scenario(self.STAIR_SPEED_FACTOR)
+        evac = result["evacuation_time"]
+        total_agents = result["total_agents"]
 
         vv_row.set(
             quantity="stair_travel_time",
@@ -284,87 +194,11 @@ class TestIMO03WalkingSpeedDownstairs:
 
     STAIR_SPEED_FACTOR = 0.75
 
-    WALKABLE = "POLYGON ((0 0, 10.4 0, 10.4 2, 0 2, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            # Exit deliberately widened to 20 cm (was 5 cm) so the
-            # direct-steering arrival waypoint lands inside the polygon.
-            # See jupedsim-scenarios#15.
-            "coordinates": [
-                [10.20, 0.8],
-                [10.4, 0.8],
-                [10.4, 1.2],
-                [10.20, 1.2],
-                [10.20, 0.8],
-            ],
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [
-                [0.0, 0.75],
-                [0.5, 0.75],
-                [0.5, 1.25],
-                [0.0, 1.25],
-                [0.0, 0.75],
-            ],
-            "parameters": {
-                "number": 1,
-                "radius": 0.15,
-                "v0": 1.0 / 0.75,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-            "journey_weights": [{"journey_id": "jps-journeys_0", "weight": 100}],
-        }
-    }
-    ZONES: ClassVar[dict] = {
-        "jps-zones_0": {
-            "coordinates": [[0, 0], [10.4, 0], [10.4, 2], [0, 2], [0, 0]],
-            "speed_factor": STAIR_SPEED_FACTOR,
-        }
-    }
-    JOURNEYS_V2: ClassVar[list] = [
-        {
-            "id": "jps-journeys_0",
-            "name": "jps-journeys_0",
-            "color": "#888888",
-            "sequence": ["jps-exits_0"],
-        }
-    ]
-
     def test_travel_time(self, vv_row):
         """1 m/s on the 10 m stair gives about 10 s."""
-        raw = {
-            "config": {
-                "simulation_settings": {
-                    "baseSeed": 42,
-                    "simulationParams": {
-                        "model_type": "CollisionFreeSpeedModel",
-                        "max_simulation_time": 60,
-                    },
-                }
-            },
-            "distributions": self.DIST,
-            "exits": self.EXIT,
-            "zones": self.ZONES,
-            "journeys_v2": self.JOURNEYS_V2,
-        }
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            scenario_dir = pathlib.Path(tmpdir)
-            (scenario_dir / "config.json").write_text(json.dumps(raw), encoding="utf-8")
-            (scenario_dir / "geometry.wkt").write_text(self.WALKABLE, encoding="utf-8")
-
-            scenario = load_scenario(str(scenario_dir))
-            result = run_scenario(scenario, seed=42)
-            evac = result.evacuation_time
-            total_agents = result.total_agents
-            result.cleanup()
+        result = run_stair_scenario(self.STAIR_SPEED_FACTOR)
+        evac = result["evacuation_time"]
+        total_agents = result["total_agents"]
 
         vv_row.set(
             quantity="stair_travel_time",
@@ -396,30 +230,9 @@ class TestIMO04ExitFlowRate:
     The exit is a 1 x 1 m absorbing square inside the room, not a wall opening.
     """
 
-    WALKABLE = "POLYGON ((0 0, 8 0, 8 5, 0 5, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[7, 2], [8, 2], [8, 3], [7, 3], [7, 2]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [6, 0], [6, 5], [0, 5], [0, 0]],
-            "parameters": {
-                "number": 100,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-        }
-    }
+    WALKABLE = imo04_exit_flow.WALKABLE
+    EXIT: ClassVar[dict] = imo04_exit_flow.EXIT
+    DIST: ClassVar[dict] = imo04_exit_flow.DIST
 
     def test_all_evacuate(self, vv_row):
         metrics, _ = run_vv_scenario(
@@ -501,58 +314,13 @@ class TestIMO05ResponseTime:
     Agents: 10 persons, pre-movement U[10, 100] seconds.
     """
 
-    WALKABLE = "POLYGON ((0 0, 8 0, 8 5, 0 5, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[0, 2], [1, 2], [1, 3], [0, 3], [0, 2]],
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[5.5, 1.0], [7.5, 1.0], [7.5, 4.0], [5.5, 4.0], [5.5, 1.0]],
-            "parameters": {
-                "number": 10,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-                "use_premovement": True,
-                "premovement_distribution": "uniform",
-                "premovement_param_a": 10.0,
-                "premovement_param_b": 100.0,
-                "premovement_seed": 12345,
-            },
-            "journey_weights": [{"journey_id": "jps-journeys_0", "weight": 100}],
-        }
-    }
-    JOURNEYS_V2: ClassVar[list] = [
-        {
-            "id": "jps-journeys_0",
-            "name": "jps-journeys_0",
-            "color": "#888888",
-            "sequence": ["jps-exits_0"],
-        }
-    ]
+    WALKABLE = imo05_response_time.WALKABLE
+    EXIT = imo05_response_time.EXIT
+    DIST = imo05_response_time.DIST
+    JOURNEYS_V2 = imo05_response_time.JOURNEYS_V2
 
     def test_premovement_respected(self, vv_row):
-        raw = {
-            "config": {
-                "simulation_settings": {
-                    "baseSeed": 42,
-                    "simulationParams": {
-                        "model_type": "CollisionFreeSpeedModel",
-                        "max_simulation_time": 180,
-                    },
-                }
-            },
-            "distributions": self.DIST,
-            "exits": self.EXIT,
-            "journeys_v2": self.JOURNEYS_V2,
-        }
+        _, raw = imo05_response_time.build_scenario()
 
         with tempfile.TemporaryDirectory() as tmpdir:
             scenario_dir = pathlib.Path(tmpdir)
@@ -621,30 +389,9 @@ class TestIMO05ResponseTime:
 class TestIMO06RoundingCorners:
     """Twenty agents navigate a 90-degree corner."""
 
-    WALKABLE = "POLYGON ((0 0, 10 0, 10 -2, 12 -2, 12 10, 10 10, 10 2, 0 2, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[10, 8], [12, 8], [12, 10], [10, 10], [10, 8]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [4, 0], [4, 2], [0, 2], [0, 0]],
-            "parameters": {
-                "number": 20,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-        }
-    }
+    WALKABLE = imo06_rounding_corners.WALKABLE
+    EXIT: ClassVar[dict] = imo06_rounding_corners.EXIT
+    DIST: ClassVar[dict] = imo06_rounding_corners.DIST
 
     def test_all_evacuate(self, vv_row):
         metrics, _ = run_vv_scenario(
@@ -709,52 +456,12 @@ class TestIMO07PopulationDemographics:
     def test_population_demographics(self, vv_row):
         from scipy.stats import kstest
 
-        rng = np.random.default_rng(42)
-
-        # IMO Table 3.4: males aged 30–50, flat terrain.
-        speeds = rng.uniform(
-            self.WALKING_SPEED_MIN,
-            self.WALKING_SPEED_MAX,
-            self.NUMBER_OF_AGENTS,
-        )
-
-        # Preserve the original 40 m × 10 m corridor.
-        geometry = box(0, 0, 40, 10)
-
-        simulation = jps.Simulation(
-            model=jps.CollisionFreeSpeedModel(),
-            geometry=geometry,
-            dt=0.05,
-        )
-
-        # Preserve the original exit.
-        exit_polygon = box(38, 0.2, 39.8, 9.8)
-
-        exit_id = simulation.add_exit_stage(list(exit_polygon.exterior.coords[:-1]))
-
-        journey_id = simulation.add_journey(jps.JourneyDescription([exit_id]))
-
-        # Place 50 agents in the original starting region.
-        positions = jps.distributions.distribute_by_number(
-            polygon=box(0.3, 0.3, 3.7, 9.7),
-            number_of_agents=self.NUMBER_OF_AGENTS,
-            distance_to_agents=0.35,
-            distance_to_polygon=0.15,
+        simulation, _, _, _ = build_scenario(
             seed=42,
+            number_of_agents=self.NUMBER_OF_AGENTS,
+            walking_speed_min=self.WALKING_SPEED_MIN,
+            walking_speed_max=self.WALKING_SPEED_MAX,
         )
-
-        # Assign the sampled speeds to actual JuPedSim agents.
-        for position, speed in zip(positions, speeds):
-            simulation.add_agent(
-                jps.CollisionFreeSpeedModelAgentParameters(
-                    journey_id=journey_id,
-                    stage_id=exit_id,
-                    position=position,
-                    desired_speed=float(speed),
-                    radius=0.15,
-                )
-            )
-
         # Inspect the speeds assigned to the agents.
         assigned_speeds = np.array(
             [agent.model.desired_speed for agent in simulation.agents()]
@@ -812,100 +519,16 @@ class TestIMO07PopulationDemographics:
 class TestIMO08Counterflow:
     """Counterflow increases evacuation time relative to one-way movement."""
 
-    WALKABLE = (
-        "POLYGON ((0 0, 10 0, 10 4, 20 4, 20 0, 30 0, 30 10, "
-        "20 10, 20 6, 10 6, 10 10, 0 10, 0 0))"
-    )
-    EXIT_RIGHT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[28, 0], [30, 0], [30, 10], [28, 10], [28, 0]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        }
-    }
-    EXIT_BOTH: ClassVar[dict] = {
-        **EXIT_RIGHT,
-        "jps-exits_1": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [2, 0], [2, 10], [0, 10], [0, 0]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        },
-    }
-    DIST_LEFT_ONLY: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [8, 0], [8, 10], [0, 10], [0, 0]],
-            "parameters": {
-                "number": 20,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-        }
-    }
-    DIST_COUNTERFLOW: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [8, 0], [8, 10], [0, 10], [0, 0]],
-            "parameters": {
-                "number": 20,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-            "journey_weights": [{"journey_id": "journey_0", "weight": 100}],
-        },
-        "jps-distributions_1": {
-            "type": "polygon",
-            "coordinates": [[22, 0], [30, 0], [30, 10], [22, 10], [22, 0]],
-            "parameters": {
-                "number": 20,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-            "journey_weights": [{"journey_id": "journey_1", "weight": 100}],
-        },
-    }
+    WALKABLE = imo08_counterflow.WALKABLE
+    EXIT_RIGHT = imo08_counterflow.EXIT_RIGHT
+    EXIT_BOTH = imo08_counterflow.EXIT_BOTH
+    DIST_LEFT_ONLY = imo08_counterflow.DIST_LEFT_ONLY
+    DIST_COUNTERFLOW = imo08_counterflow.DIST_COUNTERFLOW
 
     def test_counterflow_increases_time(self, vv_row):
-        metrics_without, _ = run_vv_scenario(
-            walkable_area_wkt=self.WALKABLE,
-            exits=self.EXIT_RIGHT,
-            distributions=self.DIST_LEFT_ONLY,
-            max_simulation_time=300.0,
-        )
-        journeys = [
-            {
-                "id": "journey_0",
-                "name": "journey_0",
-                "color": "#888888",
-                "sequence": ["jps-exits_0"],
-            },
-            {
-                "id": "journey_1",
-                "name": "journey_1",
-                "color": "#888888",
-                "sequence": ["jps-exits_1"],
-            },
-        ]
+        metrics_without, _ = run_vv_scenario(**imo08_counterflow.build_scenario(False))
         metrics_counterflow, _ = run_vv_scenario(
-            walkable_area_wkt=self.WALKABLE,
-            exits=self.EXIT_BOTH,
-            distributions=self.DIST_COUNTERFLOW,
-            journeys_v2=journeys,
-            max_simulation_time=300.0,
+            **imo08_counterflow.build_scenario(True)
         )
         vv_row.set(
             quantity="evacuation_time_counterflow_vs_one_way",
@@ -942,100 +565,17 @@ class TestIMO08Counterflow:
 class TestIMO09ExitCountSensitivity:
     """Reducing the number of available exits increases evacuation time."""
 
-    WALKABLE = "POLYGON ((0 0, 30 0, 30 20, 0 20, 0 0))"
-    EXITS_4: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[29, 0], [30, 0], [30, 1], [29, 1], [29, 0]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        },
-        "jps-exits_1": {
-            "type": "polygon",
-            "coordinates": [[29, 5], [30, 5], [30, 6], [29, 6], [29, 5]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        },
-        "jps-exits_2": {
-            "type": "polygon",
-            "coordinates": [[29, 14], [30, 14], [30, 15], [29, 15], [29, 14]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        },
-        "jps-exits_3": {
-            "type": "polygon",
-            "coordinates": [[29, 19], [30, 19], [30, 20], [29, 20], [29, 19]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        },
-    }
-    EXITS_2: ClassVar[dict] = {
-        "jps-exits_0": EXITS_4["jps-exits_0"],
-        "jps-exits_1": EXITS_4["jps-exits_3"],
-    }
+    WALKABLE = imo09_exit_count.WALKABLE
+    EXITS_4 = imo09_exit_count.EXITS_4
+    EXITS_2 = imo09_exit_count.EXITS_2
 
-    @staticmethod
-    def _make_distributions_and_journeys(exits):
-        exit_keys = list(exits)
-        number_per_exit = 200 // len(exit_keys)
-        distributions = {}
-        journeys = []
-        for index, exit_key in enumerate(exit_keys):
-            distribution_key = f"jps-distributions_{index}"
-            journey_id = f"journey_{index}"
-            y_low = index * (20 // len(exit_keys))
-            y_high = (index + 1) * (20 // len(exit_keys))
-            distributions[distribution_key] = {
-                "type": "polygon",
-                "coordinates": [
-                    [0, y_low],
-                    [25, y_low],
-                    [25, y_high],
-                    [0, y_high],
-                    [0, y_low],
-                ],
-                "parameters": {
-                    "number": number_per_exit,
-                    "radius": 0.15,
-                    "v0": 1.2,
-                    "use_flow_spawning": False,
-                    "distribution_mode": "by_number",
-                    "radius_distribution": "constant",
-                    "v0_distribution": "constant",
-                },
-                "journey_weights": [{"journey_id": journey_id, "weight": 100}],
-            }
-            journeys.append(
-                {
-                    "id": journey_id,
-                    "name": journey_id,
-                    "color": "#888888",
-                    "sequence": [exit_key],
-                }
-            )
-        return distributions, journeys
+    _make_distributions_and_journeys = staticmethod(
+        imo09_exit_count.make_distributions_and_journeys
+    )
 
     def test_time_ratio(self, vv_row):
-        distributions_4, journeys_4 = self._make_distributions_and_journeys(
-            self.EXITS_4
-        )
-        metrics_4, _ = run_vv_scenario(
-            walkable_area_wkt=self.WALKABLE,
-            exits=self.EXITS_4,
-            distributions=distributions_4,
-            journeys_v2=journeys_4,
-            max_simulation_time=600.0,
-        )
-        distributions_2, journeys_2 = self._make_distributions_and_journeys(
-            self.EXITS_2
-        )
-        metrics_2, _ = run_vv_scenario(
-            walkable_area_wkt=self.WALKABLE,
-            exits=self.EXITS_2,
-            distributions=distributions_2,
-            journeys_v2=journeys_2,
-            max_simulation_time=600.0,
-        )
+        metrics_4, _ = run_vv_scenario(**imo09_exit_count.build_scenario(4))
+        metrics_2, _ = run_vv_scenario(**imo09_exit_count.build_scenario(2))
         vv_row.set(
             quantity="evacuation_time_4_exits_vs_2_exits",
             unit="s",
@@ -1068,49 +608,14 @@ class TestIMO10ExitRouteAllocation:
     Expected: Agents go to their assigned exits.
     """
 
-    SCENARIO_ZIP = STANDARDS_DIR / "rimea" / "scenario_files" / "Rimea-10.zip"
+    SCENARIO_ZIP = imo10_route_allocation.SCENARIO_ZIP
 
     def _load_raw(self):
-        with zipfile.ZipFile(self.SCENARIO_ZIP) as zf:
-            return json.loads(zf.read("config.json"))
+        return imo10_route_allocation.load_raw()
 
-    def _agent_to_distribution(self, trajectory, distributions):
-        first_positions = (
-            trajectory.data.sort_values(["id", "frame"])
-            .groupby("id")
-            .first()
-            .reset_index()
-        )
-        distribution_polygons = {
-            key: Polygon(value["coordinates"]) for key, value in distributions.items()
-        }
-        agent_to_distribution = {}
-        for row in first_positions.itertuples():
-            point = Point(row.x, row.y)
-            for distribution_id, polygon in distribution_polygons.items():
-                if polygon.covers(point):
-                    agent_to_distribution[row.id] = distribution_id
-                    break
-        return agent_to_distribution
+    _agent_to_distribution = staticmethod(imo10_route_allocation.agent_to_distribution)
 
-    def _agent_to_actual_exit(self, trajectory, exits):
-        last_positions = (
-            trajectory.data.sort_values(["id", "frame"])
-            .groupby("id")
-            .last()
-            .reset_index()
-        )
-        exit_polygons = {
-            key: Polygon(value["coordinates"]) for key, value in exits.items()
-        }
-        agent_to_exit = {}
-        for row in last_positions.itertuples():
-            point = Point(row.x, row.y)
-            agent_to_exit[row.id] = min(
-                exit_polygons,
-                key=lambda exit_id: exit_polygons[exit_id].distance(point),
-            )
-        return agent_to_exit
+    _agent_to_actual_exit = staticmethod(imo10_route_allocation.agent_to_actual_exit)
 
     def test_agents_use_assigned_exits(self, vv_row):
         import pedpy
@@ -1129,14 +634,7 @@ class TestIMO10ExitRouteAllocation:
         agent_to_distribution = self._agent_to_distribution(
             trajectory, raw["distributions"]
         )
-        journey_by_id = {journey["id"]: journey for journey in raw["journeys_v2"]}
-        distribution_to_exit = {
-            distribution_id: journey_by_id[
-                distribution["journey_weights"][0]["journey_id"]
-            ]["sequence"][-1]
-            for distribution_id, distribution in raw["distributions"].items()
-            if distribution.get("journey_weights")
-        }
+        distribution_to_exit = imo10_route_allocation.distribution_to_exit(raw)
         expected_agent_exit = {
             agent_id: distribution_to_exit[distribution_id]
             for agent_id, distribution_id in agent_to_distribution.items()
