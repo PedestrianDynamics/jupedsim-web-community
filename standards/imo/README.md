@@ -19,6 +19,8 @@ Notebooks are being authored for the existing verification tests.
 - [IMO 6 — Rounding corners](imo06_rounding_corners.ipynb)
 - [IMO 7 — Assignment of population demographics](imo07_population_demographics.ipynb)
 - [IMO 8 — Counterflow](imo08_counterflow.ipynb)
+- [IMO 9 — Exit-count sensitivity](imo09_exit_count.ipynb)
+- [IMO 10 — Exit route allocation](imo10_route_allocation.ipynb)
 
 ## Layout
 

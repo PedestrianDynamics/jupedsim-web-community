@@ -15,14 +15,13 @@ import json
 import pathlib
 import sys
 import tempfile
-import zipfile
 from typing import ClassVar
 
 import jupedsim as jps
 import numpy as np
 import pytest
 from jupedsim_scenarios import load_scenario, run_scenario
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import box
 from vv_helpers import (
     DEFAULT_SEED,
     FLOW_CAP_TOLERANCE,
@@ -47,6 +46,8 @@ from imo.scenario_builders import (
     imo05_response_time,
     imo06_rounding_corners,
     imo08_counterflow,
+    imo09_exit_count,
+    imo10_route_allocation,
 )
 from imo.scenario_builders.imo07_demographics import build_scenario
 from imo.scenario_builders.imo_stair_speed import run_stair_scenario
@@ -557,100 +558,17 @@ class TestIMO08Counterflow:
 class TestIMO09ExitCountSensitivity:
     """Reducing the number of available exits increases evacuation time."""
 
-    WALKABLE = "POLYGON ((0 0, 30 0, 30 20, 0 20, 0 0))"
-    EXITS_4: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[29, 0], [30, 0], [30, 1], [29, 1], [29, 0]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        },
-        "jps-exits_1": {
-            "type": "polygon",
-            "coordinates": [[29, 5], [30, 5], [30, 6], [29, 6], [29, 5]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        },
-        "jps-exits_2": {
-            "type": "polygon",
-            "coordinates": [[29, 14], [30, 14], [30, 15], [29, 15], [29, 14]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        },
-        "jps-exits_3": {
-            "type": "polygon",
-            "coordinates": [[29, 19], [30, 19], [30, 20], [29, 20], [29, 19]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        },
-    }
-    EXITS_2: ClassVar[dict] = {
-        "jps-exits_0": EXITS_4["jps-exits_0"],
-        "jps-exits_1": EXITS_4["jps-exits_3"],
-    }
+    WALKABLE = imo09_exit_count.WALKABLE
+    EXITS_4 = imo09_exit_count.EXITS_4
+    EXITS_2 = imo09_exit_count.EXITS_2
 
-    @staticmethod
-    def _make_distributions_and_journeys(exits):
-        exit_keys = list(exits)
-        number_per_exit = 200 // len(exit_keys)
-        distributions = {}
-        journeys = []
-        for index, exit_key in enumerate(exit_keys):
-            distribution_key = f"jps-distributions_{index}"
-            journey_id = f"journey_{index}"
-            y_low = index * (20 // len(exit_keys))
-            y_high = (index + 1) * (20 // len(exit_keys))
-            distributions[distribution_key] = {
-                "type": "polygon",
-                "coordinates": [
-                    [0, y_low],
-                    [25, y_low],
-                    [25, y_high],
-                    [0, y_high],
-                    [0, y_low],
-                ],
-                "parameters": {
-                    "number": number_per_exit,
-                    "radius": 0.15,
-                    "v0": 1.2,
-                    "use_flow_spawning": False,
-                    "distribution_mode": "by_number",
-                    "radius_distribution": "constant",
-                    "v0_distribution": "constant",
-                },
-                "journey_weights": [{"journey_id": journey_id, "weight": 100}],
-            }
-            journeys.append(
-                {
-                    "id": journey_id,
-                    "name": journey_id,
-                    "color": "#888888",
-                    "sequence": [exit_key],
-                }
-            )
-        return distributions, journeys
+    _make_distributions_and_journeys = staticmethod(
+        imo09_exit_count.make_distributions_and_journeys
+    )
 
     def test_time_ratio(self, vv_row):
-        distributions_4, journeys_4 = self._make_distributions_and_journeys(
-            self.EXITS_4
-        )
-        metrics_4, _ = run_vv_scenario(
-            walkable_area_wkt=self.WALKABLE,
-            exits=self.EXITS_4,
-            distributions=distributions_4,
-            journeys_v2=journeys_4,
-            max_simulation_time=600.0,
-        )
-        distributions_2, journeys_2 = self._make_distributions_and_journeys(
-            self.EXITS_2
-        )
-        metrics_2, _ = run_vv_scenario(
-            walkable_area_wkt=self.WALKABLE,
-            exits=self.EXITS_2,
-            distributions=distributions_2,
-            journeys_v2=journeys_2,
-            max_simulation_time=600.0,
-        )
+        metrics_4, _ = run_vv_scenario(**imo09_exit_count.build_scenario(4))
+        metrics_2, _ = run_vv_scenario(**imo09_exit_count.build_scenario(2))
         vv_row.set(
             quantity="evacuation_time_4_exits_vs_2_exits",
             unit="s",
@@ -683,49 +601,14 @@ class TestIMO10ExitRouteAllocation:
     Expected: Agents go to their assigned exits.
     """
 
-    SCENARIO_ZIP = STANDARDS_DIR / "rimea" / "scenario_files" / "Rimea-10.zip"
+    SCENARIO_ZIP = imo10_route_allocation.SCENARIO_ZIP
 
     def _load_raw(self):
-        with zipfile.ZipFile(self.SCENARIO_ZIP) as zf:
-            return json.loads(zf.read("config.json"))
+        return imo10_route_allocation.load_raw()
 
-    def _agent_to_distribution(self, trajectory, distributions):
-        first_positions = (
-            trajectory.data.sort_values(["id", "frame"])
-            .groupby("id")
-            .first()
-            .reset_index()
-        )
-        distribution_polygons = {
-            key: Polygon(value["coordinates"]) for key, value in distributions.items()
-        }
-        agent_to_distribution = {}
-        for row in first_positions.itertuples():
-            point = Point(row.x, row.y)
-            for distribution_id, polygon in distribution_polygons.items():
-                if polygon.covers(point):
-                    agent_to_distribution[row.id] = distribution_id
-                    break
-        return agent_to_distribution
+    _agent_to_distribution = staticmethod(imo10_route_allocation.agent_to_distribution)
 
-    def _agent_to_actual_exit(self, trajectory, exits):
-        last_positions = (
-            trajectory.data.sort_values(["id", "frame"])
-            .groupby("id")
-            .last()
-            .reset_index()
-        )
-        exit_polygons = {
-            key: Polygon(value["coordinates"]) for key, value in exits.items()
-        }
-        agent_to_exit = {}
-        for row in last_positions.itertuples():
-            point = Point(row.x, row.y)
-            agent_to_exit[row.id] = min(
-                exit_polygons,
-                key=lambda exit_id: exit_polygons[exit_id].distance(point),
-            )
-        return agent_to_exit
+    _agent_to_actual_exit = staticmethod(imo10_route_allocation.agent_to_actual_exit)
 
     def test_agents_use_assigned_exits(self, vv_row):
         import pedpy
@@ -744,14 +627,7 @@ class TestIMO10ExitRouteAllocation:
         agent_to_distribution = self._agent_to_distribution(
             trajectory, raw["distributions"]
         )
-        journey_by_id = {journey["id"]: journey for journey in raw["journeys_v2"]}
-        distribution_to_exit = {
-            distribution_id: journey_by_id[
-                distribution["journey_weights"][0]["journey_id"]
-            ]["sequence"][-1]
-            for distribution_id, distribution in raw["distributions"].items()
-            if distribution.get("journey_weights")
-        }
+        distribution_to_exit = imo10_route_allocation.distribution_to_exit(raw)
         expected_agent_exit = {
             agent_id: distribution_to_exit[distribution_id]
             for agent_id, distribution_id in agent_to_distribution.items()
