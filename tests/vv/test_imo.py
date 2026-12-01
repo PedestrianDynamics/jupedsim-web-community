@@ -42,11 +42,11 @@ if str(STANDARDS_DIR) not in sys.path:
     sys.path.insert(0, str(STANDARDS_DIR))
 
 
-from imo.scenario_builders import imo01_corridor_speed
-
-from imo.scenario_builders import imo04_exit_flow
-
-from imo.scenario_builders import imo06_rounding_corners
+from imo.scenario_builders import (
+    imo01_corridor_speed,
+    imo04_exit_flow,
+    imo06_rounding_corners,
+)
 
 pytestmark = [
     pytest.mark.vv,
