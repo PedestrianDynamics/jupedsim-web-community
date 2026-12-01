@@ -34,8 +34,12 @@ from vv_helpers import (
 )
 
 STANDARDS_DIR = pathlib.Path(__file__).resolve().parents[2] / "standards"
-if str(STANDARDS_DIR / "rimea") not in sys.path:
-    sys.path.insert(0, str(STANDARDS_DIR / "rimea"))
+# Put standards/rimea first even if it is already on sys.path: test_nist.py
+# adds standards/nist, whose scenario_builders package would otherwise
+# shadow RiMEA's when pytest collects all of tests/vv.
+if str(STANDARDS_DIR / "rimea") in sys.path:
+    sys.path.remove(str(STANDARDS_DIR / "rimea"))
+sys.path.insert(0, str(STANDARDS_DIR / "rimea"))
 if str(STANDARDS_DIR) not in sys.path:
     sys.path.insert(0, str(STANDARDS_DIR))
 
