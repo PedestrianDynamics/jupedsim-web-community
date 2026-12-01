@@ -89,12 +89,8 @@ def run_stair_scenario(speed_factor):
 
     with tempfile.TemporaryDirectory() as tmpdir:
         path = Path(tmpdir)
-        (path / "config.json").write_text(
-            json.dumps(raw), encoding="utf-8"
-        )
-        (path / "geometry.wkt").write_text(
-            walkable, encoding="utf-8"
-        )
+        (path / "config.json").write_text(json.dumps(raw), encoding="utf-8")
+        (path / "geometry.wkt").write_text(walkable, encoding="utf-8")
 
         scenario = load_scenario(str(path))
         result = run_scenario(scenario, seed=42)

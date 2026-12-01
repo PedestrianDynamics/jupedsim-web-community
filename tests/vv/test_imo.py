@@ -151,11 +151,18 @@ class TestIMO01WalkingSpeedCorridor:
 
 
 class TestIMO02WalkingSpeedUpstairs:
-    """IMO staircase walking-speed verification."""
+    """IMO Test 2: Maintaining the specified walking speed up stairs.
+
+    IMO MSC.1/Circ.1533 Annex 3: one person on a stair 2 m wide and 10 m
+    long along the incline, walking at 1 m/s, covers the distance in 10 s.
+    The stair is a flat speed-factor zone (0.5), so the desired speed is
+    set to 1 / 0.5 to give 1 m/s on the stair. Direction is not modelled.
+    """
 
     STAIR_SPEED_FACTOR = 0.5
 
     def test_travel_time(self, vv_row):
+        """1 m/s on the 10 m stair gives about 10 s."""
         result = run_stair_scenario(self.STAIR_SPEED_FACTOR)
         evac = result["evacuation_time"]
         total_agents = result["total_agents"]
@@ -183,11 +190,18 @@ class TestIMO02WalkingSpeedUpstairs:
 
 
 class TestIMO03WalkingSpeedDownstairs:
-    """IMO staircase walking-speed verification."""
+    """IMO Test 3: Maintaining the specified walking speed down stairs.
+
+    IMO MSC.1/Circ.1533 Annex 3: one person on a stair 2 m wide and 10 m
+    long along the incline, walking at 1 m/s, covers the distance in 10 s.
+    The stair is a flat speed-factor zone (0.75), so the desired speed is
+    set to 1 / 0.75 to give 1 m/s on the stair. Direction is not modelled.
+    """
 
     STAIR_SPEED_FACTOR = 0.75
 
     def test_travel_time(self, vv_row):
+        """1 m/s on the 10 m stair gives about 10 s."""
         result = run_stair_scenario(self.STAIR_SPEED_FACTOR)
         evac = result["evacuation_time"]
         total_agents = result["total_agents"]
