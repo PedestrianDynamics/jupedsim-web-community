@@ -41,7 +41,12 @@ if str(STANDARDS_DIR / "rimea") not in sys.path:
 if str(STANDARDS_DIR) not in sys.path:
     sys.path.insert(0, str(STANDARDS_DIR))
 
-
+from imo.scenario_builders import (
+    imo01_corridor_speed,
+    imo04_exit_flow,
+    imo06_rounding_corners,
+)
+from imo.scenario_builders.imo07_demographics import build_scenario
 from imo.scenario_builders.imo_stair_speed import run_stair_scenario
 
 pytestmark = [
@@ -60,30 +65,9 @@ pytestmark = [
 class TestIMO01WalkingSpeedCorridor:
     """Single agent traverses a straight corridor at its assigned speed."""
 
-    WALKABLE = "POLYGON ((0 0, 40 0, 40 2, 0 2, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[38, 0], [40, 0], [40, 2], [38, 2], [38, 0]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [2, 0], [2, 2], [0, 2], [0, 0]],
-            "parameters": {
-                "number": 1,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-        }
-    }
+    WALKABLE = imo01_corridor_speed.WALKABLE
+    EXIT: ClassVar[dict] = imo01_corridor_speed.EXIT
+    DIST: ClassVar[dict] = imo01_corridor_speed.DIST
 
     def test_evacuation_time(self, vv_row):
         metrics, _ = run_vv_scenario(
@@ -236,30 +220,9 @@ class TestIMO04ExitFlowRate:
     The exit is a 1 x 1 m absorbing square inside the room, not a wall opening.
     """
 
-    WALKABLE = "POLYGON ((0 0, 8 0, 8 5, 0 5, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[7, 2], [8, 2], [8, 3], [7, 3], [7, 2]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [6, 0], [6, 5], [0, 5], [0, 0]],
-            "parameters": {
-                "number": 100,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-        }
-    }
+    WALKABLE = imo04_exit_flow.WALKABLE
+    EXIT: ClassVar[dict] = imo04_exit_flow.EXIT
+    DIST: ClassVar[dict] = imo04_exit_flow.DIST
 
     def test_all_evacuate(self, vv_row):
         metrics, _ = run_vv_scenario(
@@ -461,30 +424,9 @@ class TestIMO05ResponseTime:
 class TestIMO06RoundingCorners:
     """Twenty agents navigate a 90-degree corner."""
 
-    WALKABLE = "POLYGON ((0 0, 10 0, 10 -2, 12 -2, 12 10, 10 10, 10 2, 0 2, 0 0))"
-    EXIT: ClassVar[dict] = {
-        "jps-exits_0": {
-            "type": "polygon",
-            "coordinates": [[10, 8], [12, 8], [12, 10], [10, 10], [10, 8]],
-            "enable_throughput_throttling": False,
-            "max_throughput": 0,
-        }
-    }
-    DIST: ClassVar[dict] = {
-        "jps-distributions_0": {
-            "type": "polygon",
-            "coordinates": [[0, 0], [4, 0], [4, 2], [0, 2], [0, 0]],
-            "parameters": {
-                "number": 20,
-                "radius": 0.15,
-                "v0": 1.2,
-                "use_flow_spawning": False,
-                "distribution_mode": "by_number",
-                "radius_distribution": "constant",
-                "v0_distribution": "constant",
-            },
-        }
-    }
+    WALKABLE = imo06_rounding_corners.WALKABLE
+    EXIT: ClassVar[dict] = imo06_rounding_corners.EXIT
+    DIST: ClassVar[dict] = imo06_rounding_corners.DIST
 
     def test_all_evacuate(self, vv_row):
         metrics, _ = run_vv_scenario(
@@ -549,52 +491,12 @@ class TestIMO07PopulationDemographics:
     def test_population_demographics(self, vv_row):
         from scipy.stats import kstest
 
-        rng = np.random.default_rng(42)
-
-        # IMO Table 3.4: males aged 30–50, flat terrain.
-        speeds = rng.uniform(
-            self.WALKING_SPEED_MIN,
-            self.WALKING_SPEED_MAX,
-            self.NUMBER_OF_AGENTS,
-        )
-
-        # Preserve the original 40 m × 10 m corridor.
-        geometry = box(0, 0, 40, 10)
-
-        simulation = jps.Simulation(
-            model=jps.CollisionFreeSpeedModel(),
-            geometry=geometry,
-            dt=0.05,
-        )
-
-        # Preserve the original exit.
-        exit_polygon = box(38, 0.2, 39.8, 9.8)
-
-        exit_id = simulation.add_exit_stage(list(exit_polygon.exterior.coords[:-1]))
-
-        journey_id = simulation.add_journey(jps.JourneyDescription([exit_id]))
-
-        # Place 50 agents in the original starting region.
-        positions = jps.distributions.distribute_by_number(
-            polygon=box(0.3, 0.3, 3.7, 9.7),
-            number_of_agents=self.NUMBER_OF_AGENTS,
-            distance_to_agents=0.35,
-            distance_to_polygon=0.15,
+        simulation, _, _, _ = build_scenario(
             seed=42,
+            number_of_agents=self.NUMBER_OF_AGENTS,
+            walking_speed_min=self.WALKING_SPEED_MIN,
+            walking_speed_max=self.WALKING_SPEED_MAX,
         )
-
-        # Assign the sampled speeds to actual JuPedSim agents.
-        for position, speed in zip(positions, speeds):
-            simulation.add_agent(
-                jps.CollisionFreeSpeedModelAgentParameters(
-                    journey_id=journey_id,
-                    stage_id=exit_id,
-                    position=position,
-                    desired_speed=float(speed),
-                    radius=0.15,
-                )
-            )
-
         # Inspect the speeds assigned to the agents.
         assigned_speeds = np.array(
             [agent.model.desired_speed for agent in simulation.agents()]
