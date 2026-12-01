@@ -38,13 +38,9 @@ def build_scenario(
         dt=0.05,
     )
 
-    exit_id = simulation.add_exit_stage(
-        list(exit_polygon.exterior.coords[:-1])
-    )
+    exit_id = simulation.add_exit_stage(list(exit_polygon.exterior.coords[:-1]))
 
-    journey_id = simulation.add_journey(
-        jps.JourneyDescription([exit_id])
-    )
+    journey_id = simulation.add_journey(jps.JourneyDescription([exit_id]))
 
     positions = jps.distributions.distribute_by_number(
         polygon=starting_region,
