@@ -42,8 +42,7 @@ if str(STANDARDS_DIR) not in sys.path:
     sys.path.insert(0, str(STANDARDS_DIR))
 
 
-from imo.scenario_builders import imo05_response_time
-from imo.scenario_builders import imo08_counterflow
+from imo.scenario_builders import imo05_response_time, imo08_counterflow
 
 pytestmark = [
     pytest.mark.vv,
@@ -767,9 +766,7 @@ class TestIMO08Counterflow:
     DIST_COUNTERFLOW = imo08_counterflow.DIST_COUNTERFLOW
 
     def test_counterflow_increases_time(self, vv_row):
-        metrics_without, _ = run_vv_scenario(
-            **imo08_counterflow.build_scenario(False)
-        )
+        metrics_without, _ = run_vv_scenario(**imo08_counterflow.build_scenario(False))
         metrics_counterflow, _ = run_vv_scenario(
             **imo08_counterflow.build_scenario(True)
         )
