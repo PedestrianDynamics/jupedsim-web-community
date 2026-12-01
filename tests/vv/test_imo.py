@@ -15,14 +15,13 @@ import json
 import pathlib
 import sys
 import tempfile
-import zipfile
 from typing import ClassVar
 
 import jupedsim as jps
 import numpy as np
 import pytest
 from jupedsim_scenarios import load_scenario, run_scenario
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import box
 from vv_helpers import (
     DEFAULT_SEED,
     FLOW_CAP_TOLERANCE,
@@ -946,12 +945,8 @@ class TestIMO09ExitCountSensitivity:
     )
 
     def test_time_ratio(self, vv_row):
-        metrics_4, _ = run_vv_scenario(
-            **imo09_exit_count.build_scenario(4)
-        )
-        metrics_2, _ = run_vv_scenario(
-            **imo09_exit_count.build_scenario(2)
-        )
+        metrics_4, _ = run_vv_scenario(**imo09_exit_count.build_scenario(4))
+        metrics_2, _ = run_vv_scenario(**imo09_exit_count.build_scenario(2))
         vv_row.set(
             quantity="evacuation_time_4_exits_vs_2_exits",
             unit="s",
@@ -989,13 +984,9 @@ class TestIMO10ExitRouteAllocation:
     def _load_raw(self):
         return imo10_route_allocation.load_raw()
 
-    _agent_to_distribution = staticmethod(
-        imo10_route_allocation.agent_to_distribution
-    )
+    _agent_to_distribution = staticmethod(imo10_route_allocation.agent_to_distribution)
 
-    _agent_to_actual_exit = staticmethod(
-        imo10_route_allocation.agent_to_actual_exit
-    )
+    _agent_to_actual_exit = staticmethod(imo10_route_allocation.agent_to_actual_exit)
 
     def test_agents_use_assigned_exits(self, vv_row):
         import pedpy
