@@ -41,12 +41,12 @@ if str(STANDARDS_DIR / "rimea") not in sys.path:
 if str(STANDARDS_DIR) not in sys.path:
     sys.path.insert(0, str(STANDARDS_DIR))
 
-
 from imo.scenario_builders import (
     imo01_corridor_speed,
     imo04_exit_flow,
     imo06_rounding_corners,
 )
+from imo.scenario_builders.imo07_demographics import build_scenario
 
 pytestmark = [
     pytest.mark.vv,
@@ -642,52 +642,12 @@ class TestIMO07PopulationDemographics:
     def test_population_demographics(self, vv_row):
         from scipy.stats import kstest
 
-        rng = np.random.default_rng(42)
-
-        # IMO Table 3.4: males aged 30–50, flat terrain.
-        speeds = rng.uniform(
-            self.WALKING_SPEED_MIN,
-            self.WALKING_SPEED_MAX,
-            self.NUMBER_OF_AGENTS,
-        )
-
-        # Preserve the original 40 m × 10 m corridor.
-        geometry = box(0, 0, 40, 10)
-
-        simulation = jps.Simulation(
-            model=jps.CollisionFreeSpeedModel(),
-            geometry=geometry,
-            dt=0.05,
-        )
-
-        # Preserve the original exit.
-        exit_polygon = box(38, 0.2, 39.8, 9.8)
-
-        exit_id = simulation.add_exit_stage(list(exit_polygon.exterior.coords[:-1]))
-
-        journey_id = simulation.add_journey(jps.JourneyDescription([exit_id]))
-
-        # Place 50 agents in the original starting region.
-        positions = jps.distributions.distribute_by_number(
-            polygon=box(0.3, 0.3, 3.7, 9.7),
-            number_of_agents=self.NUMBER_OF_AGENTS,
-            distance_to_agents=0.35,
-            distance_to_polygon=0.15,
+        simulation, _, _, _ = build_scenario(
             seed=42,
+            number_of_agents=self.NUMBER_OF_AGENTS,
+            walking_speed_min=self.WALKING_SPEED_MIN,
+            walking_speed_max=self.WALKING_SPEED_MAX,
         )
-
-        # Assign the sampled speeds to actual JuPedSim agents.
-        for position, speed in zip(positions, speeds):
-            simulation.add_agent(
-                jps.CollisionFreeSpeedModelAgentParameters(
-                    journey_id=journey_id,
-                    stage_id=exit_id,
-                    position=position,
-                    desired_speed=float(speed),
-                    radius=0.15,
-                )
-            )
-
         # Inspect the speeds assigned to the agents.
         assigned_speeds = np.array(
             [agent.model.desired_speed for agent in simulation.agents()]

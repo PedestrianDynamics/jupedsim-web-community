@@ -7,16 +7,18 @@ analysis guidelines.
 
 In progress. Programmatic tests live in
 [`tests/vv/test_imo.py`](../../tests/vv/test_imo.py).
-Verification notebooks are being authored for the existing tests.
+Notebooks are being authored for the existing verification tests.
 
 ## Notebooks
 
-- [imo01_corridor_speed](imo01_corridor_speed.ipynb)
-- [imo04_exit_flow](imo04_exit_flow.ipynb)
-- [imo06_rounding_corners](imo06_rounding_corners.ipynb)
+- [IMO 1 — Walking speed in a corridor](imo01_corridor_speed.ipynb)
+- [IMO 4 — Exit flow rate](imo04_exit_flow.ipynb)
+- [IMO 6 — Rounding corners](imo06_rounding_corners.ipynb)
+- [IMO 7 — Assignment of population demographics](imo07_population_demographics.ipynb)
 
 ## Layout
 
 - `scenario_files/` — exported scenario ZIPs.
-- `scenario_builders/` — shared scenario definitions and simulation functions.
+- `scenario_builders/` — reusable scenario builders shared by notebooks
+  and programmatic tests.
 - `imoNN_<topic>.ipynb` — executable verification notebooks.
