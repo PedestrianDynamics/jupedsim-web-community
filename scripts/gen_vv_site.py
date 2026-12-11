@@ -809,6 +809,106 @@ def card_markup(item) -> str:
     return "{{< vv-card " + " ".join(args) + " >}}"
 
 
+def overlap_matrix(standards) -> str:
+    """Render shared verification objectives across standards."""
+    order = {"rimea": 0, "iso": 1, "imo": 2, "nist": 3}
+    columns = sorted(
+        standards,
+        key=lambda s: order.get(s["std"]["id"], len(order)),
+    )
+
+    objectives = {}
+
+    for standard in columns:
+        sid = standard["std"]["id"]
+
+        for entry in standard["entries"]:
+            row = entry["row"]
+            values = row.get("objective", [])
+
+            if isinstance(values, str):
+                values = [values]
+
+            for objective in values:
+                objectives.setdefault(objective, {})
+                objectives[objective].setdefault(sid, [])
+                objectives[objective][sid].append(entry)
+
+    # Only include objectives represented in multiple standards.
+    objectives = {
+        objective: cells
+        for objective, cells in objectives.items()
+        if len(cells) >= 2
+    }
+
+    if not objectives:
+        return ""
+
+    lines = [
+        "## Verification objective overlap",
+        "",
+        "Tests are grouped by shared verification objectives. "
+        "Related tests may use different conditions or acceptance criteria.",
+        "",
+    ]
+
+    headers = ["Verification objective"] + [
+        md(s["std"]["name"]) for s in columns
+    ]
+
+    lines.append("| " + " | ".join(headers) + " |")
+    lines.append("| " + " | ".join(["---"] * len(headers)) + " |")
+
+    for objective, cells in objectives.items():
+        notes = []
+        rendered = []
+
+        for standard in columns:
+            sid = standard["std"]["id"]
+            entries = cells.get(sid, [])
+            links = []
+
+            for entry in entries:
+                row = entry["row"]
+                label = row["id"]
+                note = row.get("objective_notes", {}).get(objective)
+
+                if note:
+                    label += "*"
+                    notes.append(
+                        f"{standard['std']['name']} {row['id']}: {note}"
+                    )
+
+                url = f"standards/{sid}/{entry['slug']}/"
+                links.append(
+                    f"{md_link(label, url)} "
+                    f"{status_chip(entry['status'])}"
+                )
+
+            rendered.append("<br>".join(links) if links else "—")
+
+        heading = md(objective)
+
+        if notes:
+            heading += (
+                '<br><small>'
+                + "<br>".join(md(note) for note in notes)
+                + "</small>"
+            )
+
+        lines.append(
+            "| " + " | ".join([heading] + rendered) + " |"
+        )
+
+    lines += [
+        "",
+        r"\* Related test with different conditions or verification criteria.",
+        "",
+    ]
+
+    return "\n".join(lines)
+
+
 def summary_page(model) -> str:
     lines = [
         front_matter(title="JuPedSim verification"),
@@ -821,6 +921,9 @@ def summary_page(model) -> str:
         lines += ["Executed notebooks are not available in this run.", ""]
     cards = "\n".join(card_markup(i) for i in summarize(model["standards"]))
     lines += ["{{< vv-cards >}}", cards, "{{< /vv-cards >}}", ""]
+    matrix = overlap_matrix(model["standards"])
+    if matrix:
+        lines += [matrix, ""]
     lines += ["{{< vv-legend >}}", "", "## References {#references}", ""]
     for s in model["standards"]:
         r = reference_of(s)

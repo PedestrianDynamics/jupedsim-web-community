@@ -618,3 +618,146 @@ def test_not_supported_row_still_reports_a_crash(gen, inputs, content):
     lift = page(content, "std-t6")
     assert '{{< status "FAIL" >}}' in lift
     assert "NOT SUPPORTED" not in lift
+
+
+# Verification objective overlap matrix
+
+
+def overlap_entry(test_id, slug, status, objective=None, notes=None):
+    row = {"id": test_id}
+
+    if objective is not None:
+        row["objective"] = objective
+
+    if notes is not None:
+        row["objective_notes"] = notes
+
+    return {
+        "row": row,
+        "slug": slug,
+        "status": status,
+    }
+
+
+def overlap_standard(sid, name, entries):
+    return {
+        "std": {"id": sid, "name": name},
+        "entries": entries,
+    }
+
+
+def test_overlap_shared_objective(gen):
+    objective = "Walking speed in a corridor"
+
+    standards = [
+        overlap_standard("rimea", "RiMEA", [
+            overlap_entry("Test 1", "rimea-test-1", "PASS", objective),
+        ]),
+        overlap_standard("iso", "ISO", [
+            overlap_entry("Test 2", "iso-test-2", "FAIL", objective),
+        ]),
+    ]
+
+    matrix = gen.overlap_matrix(standards)
+
+    rows = [
+        line for line in matrix.splitlines()
+        if line.startswith(f"| {objective} |")
+    ]
+
+    assert len(rows) == 1
+    assert "[Test 1](standards/rimea/rimea-test-1/)" in rows[0]
+    assert "[Test 2](standards/iso/iso-test-2/)" in rows[0]
+    assert gen.status_chip("PASS") in rows[0]
+    assert gen.status_chip("FAIL") in rows[0]
+
+
+def test_overlap_missing_objective(gen, inputs, content):
+    # The existing fixture contains no objective keys.
+    build(gen, inputs, content)
+
+    summary = (content / "_index.md").read_text()
+
+    assert "Verification objective overlap" not in summary
+    assert "References" in summary
+
+
+def test_overlap_multiple_objectives_and_tests(gen):
+    standards = [
+        overlap_standard("rimea", "RiMEA", [
+            overlap_entry("Test 2", "rimea-test-2", "PASS", "Upstairs"),
+            overlap_entry("Test 3", "rimea-test-3", "PASS", "Downstairs"),
+            overlap_entry("Test 4", "rimea-test-4", "PASS", "Upstairs"),
+        ]),
+        overlap_standard("iso", "ISO", [
+            overlap_entry(
+                "Test 3", "iso-test-3", "PASS",
+                ["Upstairs", "Downstairs"],
+            ),
+        ]),
+    ]
+
+    matrix = gen.overlap_matrix(standards)
+
+    upstairs = next(
+        line for line in matrix.splitlines()
+        if line.startswith("| Upstairs |")
+    )
+    downstairs = next(
+        line for line in matrix.splitlines()
+        if line.startswith("| Downstairs |")
+    )
+
+    assert "rimea-test-2/" in upstairs
+    assert "rimea-test-4/" in upstairs
+    assert "rimea-test-3/" in downstairs
+    assert "iso-test-3/" in upstairs
+    assert "iso-test-3/" in downstairs
+    assert "<br>" in upstairs
+
+
+def test_overlap_related_tests(gen):
+    objective = "Congestion at a staircase"
+    note = "Different verification criteria."
+
+    standards = [
+        overlap_standard("rimea", "RiMEA", [
+            overlap_entry(
+                "Test 13", "rimea-test-13", "PASS",
+                objective, {objective: note},
+            ),
+        ]),
+        overlap_standard("iso", "ISO", [
+            overlap_entry(
+                "Test 10", "iso-test-10", "NOT SUPPORTED", objective,
+            ),
+        ]),
+    ]
+
+    matrix = gen.overlap_matrix(standards)
+
+    assert gen.md_link(
+        "Test 13*", "standards/rimea/rimea-test-13/"
+    ) in matrix
+    assert note in matrix
+    assert gen.status_chip("NOT SUPPORTED") in matrix
+
+
+def test_overlap_excludes_single_standard_objectives(gen):
+    standards = [
+        overlap_standard("rimea", "RiMEA", [
+            overlap_entry("Test 1", "rimea-test-1", "PASS", "Unique"),
+            overlap_entry("Test 2", "rimea-test-2", "PASS", "Unique"),
+            overlap_entry("Test 3", "rimea-test-3", "PASS", "Shared"),
+            overlap_entry("Test 4", "rimea-test-4", "PASS"),
+        ]),
+        overlap_standard("iso", "ISO", [
+            overlap_entry("Test 1", "iso-test-1", "PASS", "Shared"),
+        ]),
+    ]
+
+    matrix = gen.overlap_matrix(standards)
+
+    assert "| Shared |" in matrix
+    assert "| Unique |" not in matrix
+    assert "rimea-test-4/" not in matrix
